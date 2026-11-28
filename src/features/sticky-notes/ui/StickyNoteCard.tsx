@@ -755,11 +755,54 @@ export function StickyNoteCard({isTablet=false,isMobile=false,visualFrame,onTabl
     const paragraph=document.createElement('p');paragraph.innerHTML='<br>';paragraph.style.cssText='margin:0;padding:0;line-height:1.45';
     moveItemOutOfList(paragraph);save();placeCaret(paragraph);return;
    }
-   // For checklist Enter, deliberately reuse the exact toolbar insertion
-   // path with the captured selection range so creation, styling, persistence
-   // and caret placement stay identical.
+   // Split the current checklist paragraph at the caret. Extracting the
+   // trailing DOM fragment (instead of copying textContent) preserves inline
+   // formatting such as bold, italic, links and highlights on both sides.
    if(kind==='checklist'){
-    insertList('checklist',range);
+    const workingRange=range.cloneRange();
+    if(!workingRange.collapsed)workingRange.deleteContents();
+
+    const activeNode=workingRange.startContainer;
+    const activeElement=activeNode instanceof Element?activeNode:activeNode.parentElement;
+    const currentParagraph=activeElement?.closest('p');
+    const paragraph=currentParagraph&&textHost.contains(currentParagraph)
+     ?currentParagraph
+     :(textHost.querySelector(':scope > p') as HTMLParagraphElement|null);
+    if(!paragraph){
+     insertList('checklist',workingRange);
+     return;
+    }
+
+    const tail=document.createRange();
+    tail.setStart(workingRange.startContainer,workingRange.startOffset);
+    if(paragraph.lastChild)tail.setEndAfter(paragraph.lastChild);
+    else tail.setEnd(paragraph,0);
+    const trailing=tail.extractContents();
+
+    if(!paragraph.childNodes.length)paragraph.appendChild(document.createElement('br'));
+
+    const next=makeListItem('checklist');
+    const nextParagraph=next.querySelector(':scope > div > p') as HTMLParagraphElement|null;
+    if(nextParagraph){
+     nextParagraph.replaceChildren();
+     nextParagraph.appendChild(trailing);
+     if(!nextParagraph.textContent?.length&&!nextParagraph.querySelector('img, a, br')){
+      nextParagraph.appendChild(document.createElement('br'));
+     }
+    }
+
+    // Keep nested checklist items attached to their original parent item;
+    // only the text from the caret to the end of this paragraph moves.
+    list.insertBefore(next,item.nextSibling);
+    styleChecklist(el);
+    save();
+
+    const focusNewItem=()=>{
+     if(!el.isConnected||!next.isConnected)return;
+     el.focus({preventScroll:true});
+     setCaretInItem(next,'checklist');
+    };
+    requestAnimationFrame(()=>requestAnimationFrame(focusNewItem));
     return;
    }
 
