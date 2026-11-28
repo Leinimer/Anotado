@@ -800,7 +800,7 @@ export function StickyNoteCard({isTablet=false,isMobile=false,visualFrame,onTabl
     const focusNewItem=()=>{
      if(!el.isConnected||!next.isConnected)return;
      el.focus({preventScroll:true});
-     setCaretInItem(next,'checklist');
+     if(nextParagraph)placeCaretStart(nextParagraph);
     };
     requestAnimationFrame(()=>requestAnimationFrame(focusNewItem));
     return;
